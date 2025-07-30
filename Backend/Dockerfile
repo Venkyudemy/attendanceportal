@@ -1,20 +1,25 @@
-# Use the official Node.js LTS image as base
+# Use official Node.js LTS image
 FROM node:18-alpine
 
-# Set the working directory inside the container
+# Set working directory
 WORKDIR /app
 
-# Copy package.json and package-lock.json first for efficient caching
+# Copy package files first for better caching
 COPY package*.json ./
 
-# Install dependencies
-RUN npm install
+# Install dependencies - force clean install
+RUN npm ci --only=production
 
-# Copy the rest of the application files
+# Copy application source
 COPY . .
 
-# Expose the port your app runs on
+# Expose application port
 EXPOSE 5000
+
+# Set required environment variables (use --build-arg or runtime -e)
+ENV MONGO_URI=mongodb://mongo:27017/attendance_portal
+ENV JWT_SECRET=your_secure_secret
+ENV PORT=5000
 
 # Start the application
 CMD ["npm", "start"]
