@@ -1,69 +1,166 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import './App.css';
-import Sidebar from './components/Sidebar';
-import Dashboard from './components/Dashboard';
-import EmployeeManagement from './components/EmployeeManagement';
-import LeaveManagement from './components/LeaveManagement';
-import Settings from './components/Settings';
-import EmployeePortal from './components/EmployeePortal';
-import Profile from './components/Profile';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+
+import { AuthProvider } from './contexts/AuthContext';
+import ProtectedRoute from './components/ProtectedRoute';
 import Login from './components/Login';
+import Dashboard from './components/Dashboard';
+import EmployeePortal from './components/EmployeePortal';
+import AttendanceTracker from './components/AttendanceTracker';
+import AttendanceHistory from './components/AttendanceHistory';
+import AdminEmployeeManagement from './components/AdminEmployeeManagement';
+import AdminReports from './components/AdminReports';
+import Profile from './components/Profile';
+import Settings from './components/Settings';
+import Sidebar from './components/Sidebar';
+import Unauthorized from './components/Unauthorized';
+import './App.css';
+
+// Main Layout Component for authenticated users
+const MainLayout = ({ children }) => {
+  return (
+    <div className="app">
+      <Sidebar />
+      <div className="main-content">
+        {children}
+      </div>
+    </div>
+  );
+};
 
 function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
-
-  const handleLogin = (user) => {
-    setIsAuthenticated(true);
-    setCurrentUser(user);
-  };
-
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    setCurrentUser(null);
-  };
-
-  if (!isAuthenticated) {
-    return <Login onLogin={handleLogin} />;
-  }
-
-  // Role-based routing
-  const isAdmin = currentUser?.role === 'admin';
-  const isEmployee = currentUser?.role === 'employee';
-
   return (
-    <Router>
-      <div className="app">
-        <Sidebar currentUser={currentUser} onLogout={handleLogout} isAdmin={isAdmin} />
-        <div className="main-content">
+    <AuthProvider>
+      <Router>
+        <div className="App">
           <Routes>
-            {isAdmin ? (
-              // Admin routes
-              <>
-                <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/employees" element={<EmployeeManagement />} />
-                <Route path="/leave" element={<LeaveManagement />} />
-                <Route path="/settings" element={<Settings />} />
-                <Route path="/employee-portal" element={<Navigate to="/dashboard" replace />} />
-              </>
-            ) : (
-              // Employee routes
-              <>
-                <Route path="/" element={<Navigate to="/employee-portal" replace />} />
-                <Route path="/employee-portal" element={<EmployeePortal currentUser={currentUser} />} />
-                <Route path="/profile" element={<Profile currentUser={currentUser} />} />
-                <Route path="/dashboard" element={<Navigate to="/employee-portal" replace />} />
-                <Route path="/employees" element={<Navigate to="/employee-portal" replace />} />
-                <Route path="/leave" element={<Navigate to="/employee-portal" replace />} />
-                <Route path="/settings" element={<Navigate to="/employee-portal" replace />} />
-              </>
-            )}
+            {/* Public Routes */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/unauthorized" element={<Unauthorized />} />
+            
+            {/* Protected Routes */}
+            <Route 
+              path="/dashboard" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <Dashboard />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Employee Routes */}
+            <Route 
+              path="/employee" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <EmployeePortal />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+            
+            <Route 
+              path="/attendance" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <AttendanceTracker />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+            
+            <Route 
+              path="/attendance/history" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <AttendanceHistory />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Admin Routes */}
+            <Route 
+              path="/admin/employees" 
+              element={
+                <ProtectedRoute requiredRole="manager">
+                  <MainLayout>
+                    <AdminEmployeeManagement />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+            
+            <Route 
+              path="/admin/reports" 
+              element={
+                <ProtectedRoute requiredRole="manager">
+                  <MainLayout>
+                    <AdminReports />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* User Profile & Settings */}
+            <Route 
+              path="/profile" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <Profile />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+            
+            <Route 
+              path="/settings" 
+              element={
+                <ProtectedRoute>
+                  <MainLayout>
+                    <Settings />
+                  </MainLayout>
+                </ProtectedRoute>
+              } 
+            />
+
+            {/* Redirect root to dashboard */}
+            <Route 
+              path="/" 
+              element={<Navigate to="/dashboard" replace />} 
+            />
+
+            {/* Catch all route */}
+            <Route 
+              path="*" 
+              element={<Navigate to="/dashboard" replace />} 
+            />
           </Routes>
+
+          {/* Toast Notifications */}
+          <ToastContainer
+            position="top-right"
+            autoClose={5000}
+            hideProgressBar={false}
+            newestOnTop={false}
+            closeOnClick
+            rtl={false}
+            pauseOnFocusLoss
+            draggable
+            pauseOnHover
+            theme="light"
+          />
         </div>
-      </div>
-    </Router>
+      </Router>
+    </AuthProvider>
   );
 }
 

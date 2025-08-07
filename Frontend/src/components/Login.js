@@ -1,178 +1,128 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
+import { toast } from 'react-toastify';
 import './Login.css';
 
-const Login = ({ onLogin }) => {
+const Login = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login, register, isAuthenticated, loading: authLoading, error, clearError } = useAuth();
+  
   const [formData, setFormData] = useState({
-    email: '',
-    password: ''
-  });
-  const [registerData, setRegisterData] = useState({
     name: '',
     email: '',
     password: '',
     role: 'employee'
   });
-  const [error, setError] = useState('');
-  const [registerError, setRegisterError] = useState('');
-  const [registerSuccess, setRegisterSuccess] = useState('');
-  const [showRegister, setShowRegister] = useState(false);
+  const [isRegister, setIsRegister] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value
-    });
-  };
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      const from = location.state?.from?.pathname || '/dashboard';
+      navigate(from, { replace: true });
+    }
+  }, [isAuthenticated, navigate, location]);
 
-  const handleRegisterChange = (e) => {
-    setRegisterData({
-      ...registerData,
-      [e.target.name]: e.target.value
-    });
+  // Clear errors when switching modes
+  useEffect(() => {
+    clearError();
+  }, [isRegister, clearError]);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
-    setRegisterSuccess(''); // Clear registration success on login attempt
-    if (!formData.email || !formData.password) {
-      setError('Please fill in all fields');
-      return;
-    }
+    setLoading(true);
+
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data.message || 'Login failed');
-        return;
+      if (isRegister) {
+        // Registration
+        const result = await register({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+          role: formData.role
+        });
+
+        if (result.success) {
+          toast.success('Registration successful! Please login.');
+          setIsRegister(false);
+          setFormData({ name: '', email: '', password: '', role: 'employee' });
+        } else {
+          toast.error(result.error || 'Registration failed');
+        }
+      } else {
+        // Login
+        const result = await login({
+          email: formData.email,
+          password: formData.password
+        });
+
+        if (result.success) {
+          toast.success('Login successful!');
+          // Navigation will be handled by useEffect above
+        } else {
+          toast.error(result.error || 'Login failed');
+        }
       }
-      localStorage.setItem('token', data.token);
-      setError(''); // Clear error on success
-      onLogin(data.user);
     } catch (err) {
-      setError('Server error. Please try again later.');
+      toast.error('An unexpected error occurred');
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleRegister = async (e) => {
-    e.preventDefault();
-    setRegisterError('');
-    setRegisterSuccess('');
-    setError(''); // Clear login error on registration attempt
-    if (!registerData.name || !registerData.email || !registerData.password) {
-      setRegisterError('Please fill in all fields');
-      return;
-    }
-    try {
-      const response = await fetch('http://localhost:5000/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(registerData)
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setRegisterError(data.message || 'Registration failed');
-        return;
-      }
-      setRegisterSuccess('Registration successful! You can now log in.');
-      setRegisterError('');
-      setShowRegister(false);
-      setFormData({ email: registerData.email, password: '' });
-    } catch (err) {
-      setRegisterError('Server error. Please try again later.');
-    }
+  const toggleMode = () => {
+    setIsRegister(!isRegister);
+    setFormData({ name: '', email: '', password: '', role: 'employee' });
+    clearError();
   };
 
-  // Clear errors/success when toggling forms
-  const handleShowRegister = () => {
-    setShowRegister(true);
-    setError('');
-    setRegisterError('');
-    setRegisterSuccess('');
-  };
-  const handleShowLogin = () => {
-    setShowRegister(false);
-    setError('');
-    setRegisterError('');
-    setRegisterSuccess('');
-  };
+  if (authLoading) {
+    return (
+      <div className="login-container">
+        <div className="login-card">
+          <div className="loading-spinner"></div>
+          <p>Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="login-container">
       <div className="login-card">
         <div className="login-header">
-          <h1>🏢 Attendance Portal</h1>
-          <p>Welcome! Please sign in to your account.</p>
+          <h1>{process.env.REACT_APP_APP_NAME || 'Attendance Portal'}</h1>
+          <h2>{isRegister ? 'Create Account' : 'Welcome Back'}</h2>
+          <p>{isRegister ? 'Join our attendance management system' : 'Sign in to your account'}</p>
         </div>
-        {showRegister ? (
-          <form onSubmit={handleRegister} className="login-form">
-            {registerError && <div className="error-message">{registerError}</div>}
-            {registerSuccess && <div className="success-message">{registerSuccess}</div>}
+
+        <form onSubmit={handleSubmit} className="login-form">
+          {isRegister && (
             <div className="form-group">
               <label htmlFor="name">Full Name</label>
               <input
                 type="text"
                 id="name"
                 name="name"
-                value={registerData.name}
-                onChange={handleRegisterChange}
-                placeholder="Enter your name"
+                value={formData.name}
+                onChange={handleInputChange}
                 required
+                placeholder="Enter your full name"
               />
             </div>
-            <div className="form-group">
-              <label htmlFor="register-email">Email Address</label>
-              <input
-                type="email"
-                id="register-email"
-                name="email"
-                value={registerData.email}
-                onChange={handleRegisterChange}
-                placeholder="Enter your email"
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="register-password">Password</label>
-              <input
-                type="password"
-                id="register-password"
-                name="password"
-                value={registerData.password}
-                onChange={handleRegisterChange}
-                placeholder="Enter your password"
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="role">Role</label>
-              <select
-                id="role"
-                name="role"
-                value={registerData.role}
-                onChange={handleRegisterChange}
-              >
-                <option value="employee">Employee</option>
-                <option value="admin">Admin</option>
-              </select>
-            </div>
-            <button type="submit" className="login-btn">Register</button>
-            <div className="login-footer">
-              <span>Already have an account?{' '}
-                <button type="button" className="link-btn" onClick={handleShowLogin}>
-                  Login here
-                </button>
-              </span>
-            </div>
-          </form>
-        ) : (
-          <>
-        <form onSubmit={handleSubmit} className="login-form">
-          {error && <div className="error-message">{error}</div>}
+          )}
+
           <div className="form-group">
             <label htmlFor="email">Email Address</label>
             <input
@@ -180,11 +130,12 @@ const Login = ({ onLogin }) => {
               id="email"
               name="email"
               value={formData.email}
-              onChange={handleChange}
-              placeholder="Enter your email"
+              onChange={handleInputChange}
               required
+              placeholder="Enter your email"
             />
           </div>
+
           <div className="form-group">
             <label htmlFor="password">Password</label>
             <input
@@ -192,22 +143,70 @@ const Login = ({ onLogin }) => {
               id="password"
               name="password"
               value={formData.password}
-              onChange={handleChange}
-              placeholder="Enter your password"
+              onChange={handleInputChange}
               required
+              placeholder="Enter your password"
+              minLength="6"
             />
           </div>
-              <button type="submit" className="login-btn">Sign In</button>
-        </form>
-        <div className="login-footer">
-              <span>Don't have an account?{' '}
-                <button type="button" className="link-btn" onClick={handleShowRegister}>
-                  Register here
-                </button>
-              </span>
+
+          {isRegister && (
+            <div className="form-group">
+              <label htmlFor="role">Role</label>
+              <select
+                id="role"
+                name="role"
+                value={formData.role}
+                onChange={handleInputChange}
+                required
+              >
+                <option value="employee">Employee</option>
+                <option value="manager">Manager</option>
+                <option value="admin">Admin</option>
+              </select>
             </div>
-          </>
-        )}
+          )}
+
+          {error && (
+            <div className="error-message">
+              {error}
+            </div>
+          )}
+
+          <button 
+            type="submit" 
+            className="submit-button"
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <span className="button-spinner"></span>
+                {isRegister ? 'Creating Account...' : 'Signing In...'}
+              </>
+            ) : (
+              isRegister ? 'Create Account' : 'Sign In'
+            )}
+          </button>
+        </form>
+
+        <div className="login-footer">
+          <p>
+            {isRegister ? 'Already have an account?' : "Don't have an account?"}
+            <button 
+              type="button" 
+              className="toggle-button"
+              onClick={toggleMode}
+              disabled={loading}
+            >
+              {isRegister ? 'Sign In' : 'Create Account'}
+            </button>
+          </p>
+        </div>
+
+        <div className="app-info">
+          <p>Version {process.env.REACT_APP_VERSION || '1.0.0'}</p>
+          <p>Backend: {process.env.REACT_APP_API_URL}</p>
+        </div>
       </div>
     </div>
   );
