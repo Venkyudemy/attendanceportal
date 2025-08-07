@@ -1,0 +1,16 @@
+nohup: ignoring input
+Server running on http://localhost:5000
+Attendance Portal Backend API is ready
+Available endpoints:
+  GET  /                    - API info
+  POST /api/auth/register   - Register user
+  POST /api/auth/login      - Login user
+  POST /api/attendance/clock-in  - Clock in
+  POST /api/attendance/clock-out - Clock out
+  GET  /api/admin/dashboard - Admin dashboard
+  GET  /api/user/profile    - User profile
+::1 - - [07/Aug/2025:12:00:59 +0000] "GET / HTTP/1.1" 200 176 "-" "Wget/1.24.5"
+::1 - - [07/Aug/2025:12:01:08 +0000] "GET /api/auth HTTP/1.1" 404 147 "-" "Wget/1.24.5"
+⚠️  MongoDB connection failed: connect ECONNREFUSED ::1:27017, connect ECONNREFUSED 127.0.0.1:27017
+⚠️  Server is running but database features will not work
+⚠️  Install and start MongoDB to enable full functionality

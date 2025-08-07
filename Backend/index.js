@@ -59,13 +59,27 @@ app.get('/', (req, res) => {
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/attendance_portal';
 
+// Start server regardless of MongoDB connection status
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+  console.log('Attendance Portal Backend API is ready');
+  console.log('Available endpoints:');
+  console.log('  GET  /                    - API info');
+  console.log('  POST /api/auth/register   - Register user');
+  console.log('  POST /api/auth/login      - Login user');
+  console.log('  POST /api/attendance/clock-in  - Clock in');
+  console.log('  POST /api/attendance/clock-out - Clock out');
+  console.log('  GET  /api/admin/dashboard - Admin dashboard');
+  console.log('  GET  /api/user/profile    - User profile');
+});
+
+// Try to connect to MongoDB but don't fail if unavailable
 mongoose.connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
   .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
-      console.log('Connected to MongoDB');
-    });
+    console.log('✅ Connected to MongoDB');
   })
   .catch((err) => {
-    console.error('MongoDB connection error:', err);
+    console.warn('⚠️  MongoDB connection failed:', err.message);
+    console.warn('⚠️  Server is running but database features will not work');
+    console.warn('⚠️  Install and start MongoDB to enable full functionality');
   });
